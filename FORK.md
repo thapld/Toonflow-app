@@ -5,7 +5,7 @@
 - **Giấy phép:** Giữ nguyên **MIT** (`LICENSE`)
 - **Quy ước fork (D-025, D-030):**
   - Giữ diff tối thiểu so với upstream để dễ merge khi có tag mới.
-  - **Không thêm file test hay test framework** vào cây repo Toonflow (`AGENTS.md`); mọi bộ kiểm thử tự động & E2E nằm ở repo `flow-router`.
+  - **Không thêm file test hay test framework** vào cây repo Toonflow (`AGENTS.md`); mọi bộ kiểm thử tự động & E2E nằm ở repo test riêng (không công khai).
   - Mọi plugin mới đặt trong `packages/tools/<lowerCamelCase>` (ví dụ `packages/tools/affiliateKoc`).
   - Các bản vá vào host (`Task Center`, gỡ telemetry/banner, đa ngôn ngữ prompt) gom gọn tại một điểm gắn/thư mục riêng.
 
@@ -56,6 +56,19 @@ bun run typecheck
 bun run build:server
 ```
 
+### Tái sinh `packages/i18n/src/messageSources.json` (không merge tay)
+
+`packages/i18n/src/messageSources.json` là chỉ mục vị trí nguồn tự sinh (~18+ nghìn dòng) và rất dễ xung đột khi merge tag upstream. Tuyệt đối **không** giải quyết xung đột file này bằng tay:
+
+1. Khi merge xung đột tại `packages/i18n/src/messageSources.json` (hoặc sau khi xử lý xong xung đột trong mã nguồn `apps/**`, `packages/**`), chấp nhận tạm một phía (`git checkout --ours -- packages/i18n/src/messageSources.json` hoặc `--theirs`).
+2. Chạy trình trích xuất chính thức để tái tạo lại hoàn toàn `zhCn.json` và `messageSources.json`:
+   ```bash
+   bun run --cwd packages/i18n extract
+   ```
+3. Lệnh này chỉ cập nhật `packages/i18n/src/locales/zhCn.json` và `packages/i18n/src/messageSources.json`, **không ghi đè** bản dịch ở `en.json`, `vi.json` hay các locale khác. Nếu có chuỗi tiếng Trung mới được trích xuất, bổ sung bản dịch tương ứng vào `en.json` và `vi.json`.
+
 ## Ghi chú trạng thái GitHub (`thapld/Toonflow-app`)
 
 GitHub kiểm tra tại S0b ghi nhận `thapld/Toonflow-app` là **GitHub fork trực tiếp** của `HBAI-Ltd/Toonflow-app` nên hiện đang `isPrivate: false` (GitHub không cho phép chuyển fork của repo công khai sang private). Nếu muốn giữ repo riêng tư trước khi rà giấy phép/công khai theo `D-032`, chủ repo cần tạo repo độc lập `--private` thay cho GitHub fork.
+
+Do `thapld/Toonflow-app` là repo công khai (`D-035`), `README.md` và tài liệu công khai không được trỏ tới repo riêng tư (không công khai) như một liên kết công khai có sẵn, và không được commit cookie, mật khẩu hay API key vào lịch sử git.
