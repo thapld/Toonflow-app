@@ -50,6 +50,7 @@ export default {
       "build/nodes": "nodes",
       "build/ext": "ext",
       "packages/skills": "skills",
+      "packages/skillLocales": "skillLocales",
       ...(startupTarget ? {
         "packages/startup/assets/startup.json": "startup/startup.json",
         "packages/startup/assets/license.txt": "startup/license.txt",

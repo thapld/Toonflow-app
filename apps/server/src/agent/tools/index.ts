@@ -19,7 +19,7 @@ import { isWithin, resolveWorkspacePath, writeWorkspaceFile, renameWorkspaceFile
 import { listTools, loadTool, validateToolConfig } from "@/utils/plugins/tools";
 import { listNodeServerTools, loadNodeServerTool } from "@/utils/plugins/nodes";
 import { createPluginModelContext } from "@/utils/plugins/modelContext";
-import { createSkillContext } from "@/agent/skills";
+import { createSkillContext, getSkillLocalesDirectory } from "@/agent/skills";
 import { createAssetContext } from "@/agent/assets";
 import { readDocument } from "@/utils/documents";
 import { createMcpAgentTools } from "@/utils/mcp/servers";
@@ -49,6 +49,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     };
   }
   const skillsDirectory = join(dirname(conf.path), "skills");
+  const skillLocalesDirectory = getSkillLocalesDirectory();
   const requireWorkspace = () => { if (!workspaceAvailable) throw new Error("此对话未提供工作目录，无法使用文件或媒体操作"); };
   async function generate(mediaType: "image" | "video" | "audio", request: MediaGenerationRequest, signal?: AbortSignal) {
     requireWorkspace();
@@ -62,7 +63,11 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
   const resolvePath = async (path: string, readOnly = false) => {
     requireWorkspace();
     const absolute = resolve(cwd, path);
-    const root = readOnly && isWithin(skillsDirectory, absolute) ? skillsDirectory : cwd;
+    const root = readOnly && isWithin(skillsDirectory, absolute)
+      ? skillsDirectory
+      : readOnly && skillLocalesDirectory && isWithin(skillLocalesDirectory, absolute)
+        ? skillLocalesDirectory
+        : cwd;
     return (await resolveWorkspacePath(root, relative(root, absolute), true)).path;
   };
   const withWritePaths = async (paths: string[], operation: (targets: string[]) => Promise<void>) => {
