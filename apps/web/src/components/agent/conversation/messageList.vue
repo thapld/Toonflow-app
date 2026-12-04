@@ -91,6 +91,7 @@ import { computed, nextTick, onUpdated, ref, watch, type ComponentPublicInstance
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
 import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
+import { translate } from "@toonflow/i18n/vue";
 import browserPanel from "@toonflow/tool-browser/panel";
 import { isBrowserTool } from "@toonflow/tool-browser/client";
 import type { AgentToolCall } from "@toonflow/server/agent/types";
@@ -228,11 +229,11 @@ watch([() => props.active, messageList], async ([active, element]) => {
   else messageVirtualizer.value.scrollToOffset(messageScrollOffset);
   messageListInitialized = true;
 }, { immediate: true, flush: "post" });
-const welcomeSuggestions = [
-  { label: "搭建创作画布", description: "把创意串成清晰的节点流程", icon: IconVector, prompt: "帮我搭建一个创作画布，先和我确认需要的节点与流程。" },
-  { label: "梳理故事分镜", description: "拆解故事，安排画面与镜头", icon: IconMovie, prompt: "帮我把故事整理成分镜，先和我确认故事内容、时长和画面风格。" },
-  { label: "生成图片素材", description: "为角色和场景寻找视觉方向", icon: IconPhoto, prompt: "帮我生成图片素材，先和我确认画面内容、风格和使用的模型。" },
-];
+const welcomeSuggestions = computed(() => [
+  { label: translate("搭建创作画布"), description: translate("把创意串成清晰的节点流程"), icon: IconVector, prompt: translate("帮我搭建一个创作画布，先和我确认需要的节点与流程。") },
+  { label: translate("梳理故事分镜"), description: translate("拆解故事，安排画面与镜头"), icon: IconMovie, prompt: translate("帮我把故事整理成分镜，先和我确认故事内容、时长和画面风格。") },
+  { label: translate("生成图片素材"), description: translate("为角色和场景寻找视觉方向"), icon: IconPhoto, prompt: translate("帮我生成图片素材，先和我确认画面内容、风格和使用的模型。") },
+]);
 </script>
 
 <style lang="scss">
