@@ -1,15 +1,18 @@
-import { t } from "@/lib/i18n";
+import { getLocale, t } from "@/lib/i18n";
+import type { Locale } from "@toonflow/i18n";
 import { readFile } from "@toonflow/file";
 import { join } from "node:path";
 import { DefaultResourceLoader, SettingsManager, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { buildSystemPrompt } from "@/agent/runtime/prompt";
+import { getPromptBundle } from "@/agent/runtime/prompts";
 import { loadAgentSkills } from "@/agent/skills";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { isMemoryEnabled, readDocument } from "@/utils/personalization";
 import conf from "@/utils/conf";
 import { getRuntimePlatform } from "@/lib/platform";
 
-export async function createAgentResources(cwd: string, tools: ToolDefinition[], settings = SettingsManager.inMemory(), instructions = "") {
+export async function createAgentResources(cwd: string, tools: ToolDefinition[], settings = SettingsManager.inMemory(), instructions = "", locale: Locale = getLocale()) {
+  const prompts = getPromptBundle(locale);
   const savedPrompt = conf.get("settings", {}).agentSystemPrompt;
   const systemPrompt = typeof savedPrompt === "string" ? savedPrompt : undefined;
   const agentDir = join(cwd, ".agent");
@@ -37,10 +40,10 @@ export async function createAgentResources(cwd: string, tools: ToolDefinition[],
     // ACT: 技能正文按需读取；每个会话独立创建 loader，避免 SDK 的会话绑定互相覆盖。
     skillsOverride: () => sdkSkills,
     systemPrompt: "",
-    systemPromptOverride: () => [buildSystemPrompt({ systemPrompt, tools, skills: skills.skills, platform: getRuntimePlatform().os }), instructions].filter(Boolean).join("\n\n"),
+    systemPromptOverride: () => [buildSystemPrompt({ systemPrompt, tools, skills: skills.skills, platform: getRuntimePlatform().os, locale }), instructions].filter(Boolean).join("\n\n"),
     appendSystemPrompt: [
-      globalAgents.content.trim() ? `## 全局协作规范（AGENTS.md）\n${globalAgents.content}` : "",
-      memory.content.trim() ? `## 全局长期记忆\n以下是跨对话保存的偏好与事实，使用前核对适用项目，以用户本轮要求为准。\n<global_memory>\n${memory.content}\n</global_memory>` : "",
+      globalAgents.content.trim() ? `## ${prompts.globalAgentsHeading}\n${globalAgents.content}` : "",
+      memory.content.trim() ? `## ${prompts.globalMemoryHeading}\n${prompts.globalMemoryIntro}\n<global_memory>\n${memory.content}\n</global_memory>` : "",
     ].filter(Boolean),
   });
   await resourceLoader.reload();

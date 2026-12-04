@@ -12,7 +12,8 @@ import { agentMentionsSchema, mentionPrompt, snapshotMentions, validateMentionTo
 import { readAiReferences, referenceContent } from "@/utils/ai";
 import { createAgentTools } from "@/agent/tools";
 import { createAgentResources } from "@/agent/runtime/resources";
-import { replyLanguageInstruction } from "@/agent/runtime/prompt";
+import { getReplyLanguageInstruction } from "@/agent/runtime/prompt";
+import { getPromptBundle } from "@/agent/runtime/prompts";
 import { createPlanTool, planInstructions, readAgentPlan } from "@/agent/runtime/plan";
 import { beginGoalRound, createGoalTools, finishGoalRun, readAgentGoal } from "@/agent/runtime/goal";
 import { createAgentModel, getAgentModelConfiguration } from "@/agent/runtime/model";
@@ -33,7 +34,7 @@ import {
 } from "@/agent/runtime/sessions";
 import { isMemoryEnabled } from "@/utils/personalization";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
-import { t } from "@/lib/i18n";
+import { getLocale, t } from "@/lib/i18n";
 import { decodeTextFile } from "@/lib/documentFormats";
 import type { ThinkingLevel } from "@/lib/modelReasoning";
 
@@ -89,6 +90,7 @@ export async function run(
   peerMessage?: AgentPeerMessage,
   onFinish?: (entries: SessionEntry[]) => void,
 ) {
+  const sessionLocale = getLocale();
   attachments = agentAttachmentsSchema.parse(attachments);
   mentions = agentMentionsSchema.parse(mentions);
   if (goalStart && (!sessionFile || streamingBehavior || expectedRunId || resendFrom || peerMessage)) {
@@ -240,12 +242,13 @@ export async function run(
         }
       }
     }
+    const prompts = getPromptBundle(sessionLocale);
     const instructions = child
-      ? `## 子 Agent 职责\n你正在执行委派任务：${JSON.stringify({ file, name: child.name, task: child.task })}。遵守当前工作区规则与授权，用户可以进入此子会话补充要求。需要其他 Agent 配合时使用 listAgents 与 sendAgentMessage 直接沟通。重要进展与最终结论使用 report 上报父 Agent。`
+      ? prompts.childRoleInstruction({ file, name: child.name, task: child.task })
       : "";
     const resources = await createAgentResources(cwd, tools, undefined, [instructions, scheduled
-      ? "本轮由定时任务在后台触发。按任务原有范围执行；需要用户确认、缺少前台画布或其他条件时，在结果中说明具体待办，供用户回到对话处理。"
-      : ""].filter(Boolean).join("\n\n"));
+      ? prompts.scheduledTaskInstruction
+      : ""].filter(Boolean).join("\n\n"), sessionLocale);
     const resendEntry = resendFrom ? history.getBranch().find((item) => item.id === resendFrom) : undefined;
     if (resendFrom && (resendEntry?.type !== "message" || resendEntry.message.role !== "user")) {
       throw Object.assign(new Error("重发消息不在当前对话中，请重新打开对话"), { status: 400 });
@@ -292,7 +295,7 @@ export async function run(
       // 每次模型请求按当前分支取模式，评审通过后同一轮的下一步即可执行。
       if (!compacting && !parentFile) {
         const planPrompt = readAgentPlan(history).active ? planInstructions : "";
-        context = { ...context, systemPrompt: [context.systemPrompt, planPrompt, replyLanguageInstruction].filter(Boolean).join("\n\n") };
+        context = { ...context, systemPrompt: [context.systemPrompt, planPrompt, getReplyLanguageInstruction(sessionLocale)].filter(Boolean).join("\n\n") };
       }
       const stream = await streamFunction(model, context, options);
       // ACT: 摘要落盘前拒绝空正文，压缩、重试和普通回复仍由 SDK 处理。
