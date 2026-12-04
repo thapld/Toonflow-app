@@ -28,5 +28,12 @@ await copySandboxPackages(resolve(projectDir, "build/server/node_modules"));
 const skillsOutput = resolve(projectDir, "build/skills");
 await rm(skillsOutput, { recursive: true, force: true });
 await cp(resolve(projectDir, "packages/skills"), skillsOutput, { recursive: true });
+const skillLocalesSource = resolve(projectDir, "packages/skillLocales");
+const skillLocalesOutput = resolve(projectDir, "build/skillLocales");
+await rm(skillLocalesOutput, { recursive: true, force: true });
+await cp(skillLocalesSource, skillLocalesOutput, { recursive: true });
+const teamLocalesOutput = resolve(projectDir, "build/teamLocales");
+await rm(teamLocalesOutput, { recursive: true, force: true });
+await cp(resolve(projectDir, "packages/teamLocales"), teamLocalesOutput, { recursive: true });
 // ACT: 内置供应商改为在线获取，清除旧构建副本，避免增量发布继续携带静态源码。
 await rm(resolve(projectDir, "build/providers"), { recursive: true, force: true });

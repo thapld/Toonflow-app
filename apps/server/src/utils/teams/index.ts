@@ -1,12 +1,14 @@
-import { lstat, mkdir, readdir, rm, unlink, writeFile } from "@toonflow/file";
+import { existsSync, lstat, mkdir, readdir, readFile, rm, unlink, writeFile } from "@toonflow/file";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import type { AgentCard } from "@toonflow/teams-scaffold/a2a";
 import conf from "@/utils/conf";
 import { decodeText, skillPath } from "@/utils/plugins/install";
 import { resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 import { agentsDirectory, checkName, editablePath, maxBytes, readFiles, validateFiles, withTeamFiles } from "./files";
-import { translateMessage } from "@/lib/i18n";
+import { getLocale, translateMessage } from "@/lib/i18n";
+import { resolveSkillLocaleLanguage } from "@/agent/skills";
 
 export { agentsDirectory, teamNamePattern } from "./files";
 export { installTeam } from "./install";
@@ -19,8 +21,48 @@ export function getRemoteTeam(name: string) {
   return conf.get("remoteConnections", {})[name];
 }
 
-async function readSnapshot(name: string) {
+const fromSource = import.meta.path.endsWith(".ts");
+const projectDirectory = resolve(import.meta.dirname, fromSource ? "../../../../.." : "../..");
+const bundledTeamsRoot = resolve(projectDirectory, fromSource ? "packages/teams" : "build/agents");
+const bundledTeamLocalesRoot = resolve(projectDirectory, fromSource ? "packages/teamLocales" : "build/teamLocales");
+
+async function collectTeamTextFiles(rootDir: string) {
+  const map = new Map<string, Buffer>();
+  async function walk(dir: string) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) continue;
+      const fullPath = resolve(dir, entry.name);
+      if (entry.isDirectory()) { await walk(fullPath); continue; }
+      if (!entry.isFile()) continue;
+      const rel = skillPath(relative(rootDir, fullPath));
+      if (editablePath(rel) || /^readme\.md$/i.test(rel)) map.set(rel, await readFile(fullPath));
+    }
+  }
+  await walk(rootDir);
+  return map;
+}
+
+async function applyTeamLocalization(name: string, files: Map<string, Uint8Array>) {
+  const language = resolveSkillLocaleLanguage(getLocale());
+  if (!language) return;
+  const sourceDir = resolve(bundledTeamsRoot, name);
+  const localeDir = resolve(bundledTeamLocalesRoot, language, name);
+  if (!existsSync(sourceDir) || !existsSync(localeDir)) return;
+  const sourceFiles = await collectTeamTextFiles(sourceDir);
+  const userTextFiles = [...files.entries()].filter(([path]) => editablePath(path) || /^readme\.md$/i.test(path));
+  if (sourceFiles.size !== userTextFiles.length) return;
+  for (const [path, bytes] of userTextFiles) {
+    const original = sourceFiles.get(path);
+    if (!original) return;
+    if (createHash("sha256").update(bytes).digest("hex") !== createHash("sha256").update(original).digest("hex")) return;
+  }
+  const translatedFiles = await collectTeamTextFiles(localeDir);
+  for (const [path, bytes] of translatedFiles) files.set(path, bytes);
+}
+
+async function readSnapshot(name: string, localize = true) {
   const { directory, files } = await readFiles(name);
+  if (localize) await applyTeamLocalization(name, files);
   const manifest = validateFiles(name, files);
   const readmePath = [...files.keys()].find(path => /^readme\.md$/i.test(path));
   const readme = readmePath ? decodeText(files.get(readmePath)!) : "";
@@ -31,7 +73,7 @@ async function readSnapshot(name: string) {
 }
 
 export function readTeam(name: string) {
-  return withTeamFiles(() => readSnapshot(name));
+  return withTeamFiles(() => readSnapshot(name, true));
 }
 
 export async function listTeams() {
@@ -120,7 +162,7 @@ export async function uninstall(name: string) {
 }
 
 export async function readEditableTeam(name: string) {
-  const { manifest, files, readme } = await readTeam(name);
+  const { manifest, files, readme } = await withTeamFiles(() => readSnapshot(name, false));
   return { manifest, readme, files: [...files].filter(([path]) => editablePath(path)).flatMap(([path, bytes]) => {
     try { return bytes.includes(0) ? [] : [{ path, content: decodeText(bytes) }]; }
     catch { return []; }

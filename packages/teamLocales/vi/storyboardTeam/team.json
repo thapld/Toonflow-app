@@ -1,0 +1,32 @@
+{
+  "name": "storyboardTeam",
+  "displayName": "Nhóm sáng tạo bảng phân cảnh",
+  "description": "Đạo diễn điều phối thành viên viết và rà soát, tổng hợp phương án bảng phân cảnh bằng văn bản có thể thẩm định dựa trên câu chuyện và ràng buộc sẵn có.",
+  "version": "2.0.0",
+  "author": "Toonflow",
+  "github": "https://github.com/HBAI-Ltd/Toonflow-app",
+  "entry": "director",
+  "members": {
+    "director": {
+      "description": "Xác định ranh giới sáng tạo, phân công nhiệm vụ viết và rà soát, bàn giao phương án thống nhất.",
+      "instructions": "members/director.md",
+      "delegates": ["writer", "reviewer"],
+      "tools": ["read", "ls"],
+      "skills": ["storyboard"],
+      "knowledge": ["continuity.md"]
+    },
+    "writer": {
+      "description": "Viết bảng phân cảnh bằng văn bản dựa trên cốt truyện, nhân vật và ràng buộc thời lượng rõ ràng.",
+      "instructions": "members/writer.md",
+      "tools": ["read", "ls"],
+      "skills": ["storyboard"],
+      "knowledge": ["continuity.md"]
+    },
+    "reviewer": {
+      "description": "Kiểm tra độ bao phủ cốt truyện, tính khả thi của cảnh quay và tính liên tục của nhân vật, bối cảnh.",
+      "instructions": "members/reviewer.md",
+      "tools": ["read", "ls"],
+      "knowledge": ["continuity.md"]
+    }
+  }
+}

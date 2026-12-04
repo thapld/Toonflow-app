@@ -5,13 +5,26 @@
 - **Giấy phép:** Giữ nguyên **MIT** (`LICENSE`)
 - **Quy ước fork (D-025, D-030):**
   - Giữ diff tối thiểu so với upstream để dễ merge khi có tag mới.
-  - **Không thêm file test hay test framework** vào cây repo Toonflow (`AGENTS.md`); mọi bộ kiểm thử tự động & E2E nằm ở repo `flow-router`.
+  - **Không thêm file test hay test framework** vào cây repo Toonflow (`AGENTS.md`); mọi bộ kiểm thử tự động & E2E nằm ở repo test riêng (không công khai).
   - Mọi plugin mới đặt trong `packages/tools/<lowerCamelCase>` (ví dụ `packages/tools/affiliateKoc`).
   - Các bản vá vào host (`Task Center`, gỡ telemetry/banner, đa ngôn ngữ prompt) gom gọn tại một điểm gắn/thư mục riêng.
 
 ## Các điểm chạm dự kiến (M2 → M4)
 
-1. **Đa ngôn ngữ (`vi`, `en`, `zh-CN`):** `packages/i18n/src/locales/{vi,en,zhCn}.json`, `apps/server/src/agent/runtime/{prompt.ts,prompts/*}`, `apps/web/src/components/agent/conversation/messageList.vue`. Lưu ý (spike S5b): `apps/server/src/agent/skills/index.ts` dùng `loadSkills` tải 1 `SKILL.md` mỗi thư mục nên giữ nguyên `packages/skills/**` và skill loader gốc để tránh phân kỳ upstream; quy tắc ngôn ngữ đầu ra/deliverables nằm trong `prompt.ts` / `prompts/*`.
+1. **Đa ngôn ngữ (`vi`, `en`, `zh-CN`):** `packages/i18n/src/locales/{vi,en,zhCn}.json`, `apps/server/src/agent/runtime/{prompt.ts,prompts/*}`, `apps/web/src/components/agent/conversation/messageList.vue`, `apps/server/src/agent/skills/index.ts`, `apps/server/src/agent/runtime/resources.ts`, `apps/server/src/agent/tools/index.ts`, `packages/skillLocales/{en,vi}/**`, `packages/teamLocales/{en,vi}/**`.
+   - **Kết luận spike S5c (đối chiếu mã thật trước khi dịch, cập nhật S5b theo D-035):**
+     1. **Vị trí lưu bản dịch (đính chính đường dẫn gợi ý trong §6.1):** **Không** đặt `locales/` bên trong `packages/skills/<tên>/` hay `packages/skills/locales/` vì: (a) `initializePlugins(dataDirectory/skills, skillsRoot)` (`apps/server/src/app.ts:70`, `initialize.ts:26`) dùng `cp(..., { recursive: true, force: false })` cho mọi thư mục cấp 1 trong `skillsRoot`, sẽ chép luôn bản dịch vào `data/skills/` trên bản cài mới và làm lộ trong UI quản lý skill (`GET /api/skills/list` qua `utils/skills/files.ts:144`) cũng như MCP (`skillResources.list`); (b) `app.ts:75-87` coi mọi thư mục cấp 1 của `skillsRoot` là tên skill dựng sẵn và `loadSkillsFromDir` đệ quy thư mục không có `SKILL.md` ở gốc. **Chốt:** giữ nguyên 100% bản gốc chữ Hán trong `packages/skills/**` và `packages/teams/**`; đặt bản dịch chỉ đọc ngang hàng tại `packages/skillLocales/<en|vi>/<tên>/...` (và `packages/teamLocales/<en|vi>/<tên>/...`), đóng gói sang `build/skillLocales` (`apps/server/scripts/build.ts`) và `skillLocales` (`electrobun.config.ts`) cạnh `skills`.
+     2. **Phạm vi nạp thực tế (`workflow/old`, `v118workflow`, `packages/teams`):**
+        - `canvas` (2 file) và `v118workflow` (23 file): **có nạp** bởi `loadSkillsFromDir` -> **dịch sang `en`/`vi`**.
+        - `workflow` (69 file chính, bỏ `old/`): **có nạp** -> **dịch sang `en`/`vi`**.
+        - `workflow/old/` (9 file, ~190 KB): `loadSkillsFromDirInternal` (`apps/server/node_modules/@earendil-works/pi-coding-agent/dist/core/skills.js:159`) dừng đệ quy ngay khi gặp `workflow/SKILL.md`, nên **không** được nạp như một skill độc lập; chỉ được nhắc như quy trình 2.7.0 cũ trong `workflow/SKILL.md` -> **bỏ qua không dịch** theo §6.1.
+        - `packages/teams/storyboardTeam` (7 file, ~5.6 KB): hiện bị tắt đóng gói trong `apps/server/src/index.ts:20`, `apps/server/scripts/build.ts:13`, `apps/desktop/src/index.ts:169`, `electrobun.config.ts:49` (`build:teams` / `agentsRoot` đang chú thích tạm ẩn), nhưng đã sẵn sàng bản dịch ở `packages/teamLocales/<en|vi>/storyboardTeam/` nếu bật lại hoặc người dùng tự cài.
+     3. **Cơ chế `loadAgentSkills` + nhận diện nguyên bản + đường đọc/ghi an toàn:**
+        - `loadAgentSkills(cwd, scope?, locale = getLocale())` truyền `locale` từ `resources.ts:25` (`createAgentResources`) và mặc định lấy từ `AsyncLocalStorage` (`getLocale()`, dùng chung cho cả sub-agent và `/api/agent/skills`). `zh-CN` dùng bản gốc; `vi` dùng `vi`; mọi locale khác fallback về `en`.
+        - Chỉ áp dụng cho skill **global** (`data/skills/<tên>`); skill trong workspace (`cwd/skill/<tên>`) luôn giữ nguyên bản của người dùng.
+        - Kiểm nguyên bản (cache theo `mtimeMs + size`): kiểm tra SHA-256 của `SKILL.md` và các tệp Markdown chuẩn trong `data/skills/<tên>/` (bỏ qua `.toonflowOrder.json`) khớp 100% với bản gốc Hán tại `skillsRoot` (đã đối chiếu hash `SKILL.md` của Docker `toonflow:local` khớp 100% với `v2.0.12`). Nếu người dùng đã sửa bất kỳ file nào hoặc thêm file mới -> coi là đã sửa và trả nguyên bản tại `data/skills/<tên>/`.
+        - **Hệ quả của cơ chế "chép một lần" (`initialize.ts:26`):** vì bản cài cũ giữ bản đã chép trong `data/skills/<tên>/`, khi người dùng sửa một skill **hoặc** khi upstream đổi nội dung gốc của skill đó ở bản cập nhật sau, hash không còn khớp nên skill đó sẽ rơi về bản tiếng Trung cục bộ mà không tự ghi đè. **Cách khôi phục** sau khi đồng bộ upstream (nếu muốn nhận bản gốc + bản dịch mới): xoá thư mục `<dataDirectory>/skills/<tên>` (và `<dataDirectory>/skills/initialized`) hoặc sao chép lại từ `packages/skills/<tên>` để khởi tạo lại.
+        - **Điểm vá bắt buộc ở biên đọc/ghi:** (a) `apps/server/src/agent/tools/index.ts:63-72` (`resolvePath` cho tool `read` & `sandbox`) chỉ cho phép `readOnly && isWithin(skillsDirectory, absolute)` -> phải mở thêm quyền **chỉ đọc** cho `skillLocalesRoot` để `read` đọc được `<location>` và `references/*` khi `skillOperator` tắt hoặc khi `/skill:<tên>` mở rộng; (b) `apps/server/src/agent/skills/index.ts:189-206` (`createSkillContext.locate`) kiểm `isWithin(scopeDirectory, baseDirectory)` -> tách đường **đọc** (cho phép đọc từ `skillLocalesRoot` khi skill đang dùng bản dịch) với đường **ghi** (`create`/`update` luôn ghi vào `data/skills/<tên>` hoặc `cwd/skill/<tên>`, không bao giờ ghi vào `skillLocalesRoot`). `GET /api/skills/{get,read,list}` và `PUT /api/skills/save` giữ nguyên trên `data/skills/` để người dùng sửa trực tiếp bản cục bộ.
 2. **Gỡ tính năng dư thừa:** telemetry (`apps/web/src/lib/anonymousData.ts`, `stores/settings.ts` và các điểm gọi), banner trang chủ (`apps/web/src/pages/home/{index.vue,homeAdvertisement*.vue}`, `apps/server/src/routes/channel/community/getAdvertisements.ts`), xoá `apps/updateServer`.
 3. **Trung tâm tác vụ (Task Center):** `apps/web/src/components/taskCenter/**` (1 điểm gắn ở layout), `apps/server/src/routes/flowRouter/**` (+ `apps/server/src/router.ts` tự sinh).
    - **Kết luận spike S9a:**
@@ -43,6 +56,19 @@ bun run typecheck
 bun run build:server
 ```
 
+### Tái sinh `packages/i18n/src/messageSources.json` (không merge tay)
+
+`packages/i18n/src/messageSources.json` là chỉ mục vị trí nguồn tự sinh (~18+ nghìn dòng) và rất dễ xung đột khi merge tag upstream. Tuyệt đối **không** giải quyết xung đột file này bằng tay:
+
+1. Khi merge xung đột tại `packages/i18n/src/messageSources.json` (hoặc sau khi xử lý xong xung đột trong mã nguồn `apps/**`, `packages/**`), chấp nhận tạm một phía (`git checkout --ours -- packages/i18n/src/messageSources.json` hoặc `--theirs`).
+2. Chạy trình trích xuất chính thức để tái tạo lại hoàn toàn `zhCn.json` và `messageSources.json`:
+   ```bash
+   bun run --cwd packages/i18n extract
+   ```
+3. Lệnh này chỉ cập nhật `packages/i18n/src/locales/zhCn.json` và `packages/i18n/src/messageSources.json`, **không ghi đè** bản dịch ở `en.json`, `vi.json` hay các locale khác. Nếu có chuỗi tiếng Trung mới được trích xuất, bổ sung bản dịch tương ứng vào `en.json` và `vi.json`.
+
 ## Ghi chú trạng thái GitHub (`thapld/Toonflow-app`)
 
 GitHub kiểm tra tại S0b ghi nhận `thapld/Toonflow-app` là **GitHub fork trực tiếp** của `HBAI-Ltd/Toonflow-app` nên hiện đang `isPrivate: false` (GitHub không cho phép chuyển fork của repo công khai sang private). Nếu muốn giữ repo riêng tư trước khi rà giấy phép/công khai theo `D-032`, chủ repo cần tạo repo độc lập `--private` thay cho GitHub fork.
+
+Do `thapld/Toonflow-app` là repo công khai (`D-035`), `README.md` và tài liệu công khai không được trỏ tới repo riêng tư (không công khai) như một liên kết công khai có sẵn, và không được commit cookie, mật khẩu hay API key vào lịch sử git.

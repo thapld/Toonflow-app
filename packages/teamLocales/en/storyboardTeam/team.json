@@ -1,0 +1,32 @@
+{
+  "name": "storyboardTeam",
+  "displayName": "Storyboard Creation Team",
+  "description": "A director coordinates writer and reviewer members to organize reviewable text storyboard plans from existing stories and constraints.",
+  "version": "2.0.0",
+  "author": "Toonflow",
+  "github": "https://github.com/HBAI-Ltd/Toonflow-app",
+  "entry": "director",
+  "members": {
+    "director": {
+      "description": "Clarifies creative boundaries, assigns writing and review tasks, and delivers a unified plan.",
+      "instructions": "members/director.md",
+      "delegates": ["writer", "reviewer"],
+      "tools": ["read", "ls"],
+      "skills": ["storyboard"],
+      "knowledge": ["continuity.md"]
+    },
+    "writer": {
+      "description": "Writes text storyboards based on explicit plot, character, and duration constraints.",
+      "instructions": "members/writer.md",
+      "tools": ["read", "ls"],
+      "skills": ["storyboard"],
+      "knowledge": ["continuity.md"]
+    },
+    "reviewer": {
+      "description": "Checks plot coverage, shot feasibility, and character/scene continuity.",
+      "instructions": "members/reviewer.md",
+      "tools": ["read", "ls"],
+      "knowledge": ["continuity.md"]
+    }
+  }
+}
